@@ -123,6 +123,7 @@ assert(
     == "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz"
 )
 assert(not pcall(util.record_for_version, "8.4"), "a series is not a release")
+assert(not pcall(util.record_for_version, "26.7"), "a series must not match its three-part release")
 assert(not pcall(util.record_for_version, "8.4.99"), "an unknown version must not get the newest release")
 
 local archived = util.record_for_version("8.0.33")
