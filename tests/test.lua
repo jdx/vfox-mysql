@@ -5,15 +5,20 @@ local archive_unavailable = false
 local linux_downloads = [[
 <option value="26.7">26.7.0</option>
 <option value="9.7">9.7.2 LTS</option>
+<option value="8.4">8.4.13.1 LTS</option>
 (mysql-26.7.0-linux-glibc2.28-aarch64.tar.xz)
 (mysql-26.7.0-linux-glibc2.28-x86_64-minimal.tar.xz)
 (mysql-26.7.0-linux-glibc2.28-x86_64.tar.xz)
+(mysql-test-8.4.13.1-linux-glibc2.28-x86_64.tar.xz)
+(mysql-8.4.13.1-linux-glibc2.28-x86_64-minimal.tar.xz)
+(mysql-8.4.13.1-linux-glibc2.28-x86_64.tar.xz)
 ]]
 
 local macos_downloads = [[
 <option value="26.7">26.7.0</option>
 (mysql-26.7.0-macos15-x86_64.tar.gz)
 (mysql-26.7.0-macos15-arm64.tar.gz)
+(mysql-8.4.13.1-macos15-arm64.tar.gz)
 ]]
 
 local archive_records = {
@@ -79,12 +84,28 @@ end
 assert(found["26.7.0"], "current release is missing")
 assert(found["9.7.2"], "current LTS release is missing")
 assert(found["8.0.33"], "archived release is missing")
+-- MySQL respins keep a fourth version component; it must not be dropped.
+assert(found["8.4.13.1"], "respin release is missing")
+assert(not found["8.4.13"], "respin should not be listed as its three-part release")
 
 local current = util.record_for_version("26.7.0")
 assert(current.filename == "mysql-26.7.0-linux-glibc2.28-x86_64.tar.xz")
 assert(
   util.download_url(current) == "https://cdn.mysql.com/Downloads/MySQL-26.7/mysql-26.7.0-linux-glibc2.28-x86_64.tar.xz"
 )
+
+local respin = util.record_for_version("8.4.13.1")
+assert(
+  util.download_url(respin)
+    == "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-linux-glibc2.28-x86_64.tar.xz"
+)
+-- The release a respin replaced is still in MySQL's archives.
+local replaced = util.record_for_version("8.4.13")
+assert(
+  util.download_url(replaced)
+    == "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz"
+)
+assert(not pcall(util.record_for_version, "8.4"), "a series is not a respin of its releases")
 
 local archived = util.record_for_version("8.0.33")
 assert(util.sha512(archived) == "archive-checksum")
@@ -174,6 +195,10 @@ package.loaded.util = nil
 util = require("util")
 current = util.record_for_version("26.7.0")
 assert(current.filename == "mysql-26.7.0-macos15-arm64.tar.gz")
+assert(
+  util.download_url(util.record_for_version("8.4.13"))
+    == "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-macos15-arm64.tar.gz"
+)
 
 -- metadata.lua runs on every plugin metadata load, so it must stay pure data.
 -- Anything that shells out or reads host state fails the suite here.

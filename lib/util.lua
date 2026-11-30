@@ -130,7 +130,9 @@ local function current_versions()
   if not body then
     return versions
   end
-  for version in body:gmatch(">%s*(%d+%.%d+%.%d+)%s*[^<]*</option>") do
+  -- Respins carry a fourth component ("8.4.13.1 LTS"); keep it, since the
+  -- respin replaces the three-part tarballs on the downloads page.
+  for version in body:gmatch(">%s*(%d+%.%d+%.%d+%.?%d*)%s*[^<]*</option>") do
     if not seen[version] then
       seen[version] = true
       table.insert(versions, version)
@@ -150,27 +152,35 @@ local function current_record(version)
     error(err)
   end
   local arch = target_arch() == "arm64" and (target_os() == "Darwin" and "arm64" or "aarch64") or "x86_64"
-  local prefix = "mysql-" .. version .. "-"
-  local filename
-  for candidate in body:gmatch("%((mysql%-%d+%.%d+%.%d+%-[^%)]+%.tar%.[gx]z)%)") do
-    if
-      candidate:sub(1, #prefix) == prefix
-      and candidate:find(arch, 1, true)
-      and not candidate:find("minimal", 1, true)
-    then
-      filename = candidate
-      break
+  local respin
+  for candidate, listed in body:gmatch("%((mysql%-(%d+%.%d+%.%d+%.?%d*)%-[^%)]+%.tar%.[gx]z)%)") do
+    if candidate:find(arch, 1, true) and not candidate:find("minimal", 1, true) then
+      if listed == version then
+        return {
+          version = version,
+          filename = candidate,
+          series = series,
+          official = true,
+        }
+      end
+      if not respin and listed:match("^(.+)%.%d+$") == version then
+        respin = { listed = listed, filename = candidate }
+      end
     end
   end
-  if not filename then
+  if not respin then
     return nil
   end
 
+  -- The page lists only the respin (8.4.13.1) once one ships, but the release
+  -- it replaced (8.4.13) is still published, with the same file name pattern,
+  -- in MySQL's archives.
   return {
     version = version,
-    filename = filename,
+    filename = "mysql-" .. version .. respin.filename:sub(#"mysql-" + #respin.listed + 1),
     series = series,
     official = true,
+    archived = true,
   }
 end
 
@@ -248,6 +258,9 @@ function util.record_for_version(version)
 end
 
 function util.download_url(record)
+  if record.archived then
+    return "https://cdn.mysql.com/archives/mysql-" .. record.series .. "/" .. record.filename
+  end
   if record.official then
     return "https://cdn.mysql.com/Downloads/MySQL-" .. record.series .. "/" .. record.filename
   end
