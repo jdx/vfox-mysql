@@ -21,6 +21,16 @@ local macos_downloads = [[
 (mysql-8.4.13.1-macos15-arm64.tar.gz)
 ]]
 
+-- The archives page for a release MySQL has since replaced.
+local linux_archive_8_4_13 = [[
+(mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz)
+(mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz)
+]]
+
+local macos_archive_8_4_13 = [[
+(mysql-8.4.13-macos15-arm64.tar.gz)
+]]
+
 local archive_records = {
   {
     flavor = "mysql",
@@ -55,7 +65,13 @@ package.preload.http = function()
       if current_unavailable then
         return { status_code = 503, body = "unavailable" }
       end
-      if request.url:find("os=33", 1, true) then
+      local macos = request.url:find("os=33", 1, true)
+      if request.url:find("/archives/community/", 1, true) and request.url:find("version=8.4.13&", 1, true) then
+        return { status_code = 200, body = macos and macos_archive_8_4_13 or linux_archive_8_4_13 }
+      end
+      -- Any other page, including the archives page for a version it does not
+      -- have, shows the newest release, like the real site.
+      if macos then
         return { status_code = 200, body = macos_downloads }
       end
       return { status_code = 200, body = linux_downloads }
@@ -99,13 +115,15 @@ assert(
   util.download_url(respin)
     == "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-linux-glibc2.28-x86_64.tar.xz"
 )
--- The release a respin replaced is still in MySQL's archives.
+-- A release that has dropped off the downloads page (here, replaced by a
+-- respin) installs from MySQL's archives.
 local replaced = util.record_for_version("8.4.13")
 assert(
   util.download_url(replaced)
     == "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz"
 )
-assert(not pcall(util.record_for_version, "8.4"), "a series is not a respin of its releases")
+assert(not pcall(util.record_for_version, "8.4"), "a series is not a release")
+assert(not pcall(util.record_for_version, "8.4.99"), "an unknown version must not get the newest release")
 
 local archived = util.record_for_version("8.0.33")
 assert(util.sha512(archived) == "archive-checksum")
