@@ -19,6 +19,8 @@ jobs:
           sudo apt-get install --yes lua5.4
       - name: Run unit tests
         run: lua5.4 tests/test.lua
+      - name: Test PostInstall
+        run: lua5.4 tests/post_install.lua
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           cache: false
